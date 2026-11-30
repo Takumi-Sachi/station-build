@@ -1,4 +1,4 @@
-const TABS={build:{n:"Builds",ph:"Reliques, ornement, cône de lumière, stats à viser, équipe conseillée…"},fiche:{n:"Fiches persos",ph:"Rôle, points forts, conseils, kit à connaître…"},question:{n:"Questions",ph:"Pose ta question (build, équipe, farm…)"},draft:{n:"Draft",ph:"Règles, notes, format… (optionnel)"},video:{n:"Vidéos",ph:"Décris ta run : équipe, cycles, score, astuces…"},tier:{n:"Tier List",ph:""},roulette:{n:"Roulette",ph:""},lore:{n:"Lore",ph:"Partage du lore, une théorie, un résumé d’histoire… (pense à prévenir en cas de spoil !)"}};
+const TABS={build:{n:"Builds",ph:"Reliques, ornement, cône de lumière, stats à viser, équipe conseillée…"},fiche:{n:"Fiches persos",ph:"Rôle, points forts, conseils, kit à connaître…"},question:{n:"Questions",ph:"Pose ta question (build, équipe, farm…)"},draft:{n:"Draft",ph:"Règles, notes, format… (optionnel)"},video:{n:"Vidéos",ph:"Décris ta run : équipe, cycles, score, astuces…"},show:{n:"Showcase",ph:""},tier:{n:"Tier List",ph:""},roulette:{n:"Roulette",ph:""},lore:{n:"Lore",ph:"Partage du lore, une théorie, un résumé d’histoire… (pense à prévenir en cas de spoil !)"}};
 let tab="build",posts=[],db=null,assets=null,user=null,me="",owner=false,admin=false,ro=false,roleLabel="";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -18,7 +18,7 @@ function draftHtml(p){const st=p.steps||[],used=new Set(st.map(s=>s.c)),n=st.len
  if(n<SEQ.length){const[w,a]=SEQ[n].split(":");h+=`<div><b>Étape ${n+1}/${SEQ.length}</b> : ${esc(nm[w])} doit <b>${a=="ban"?"bannir":"choisir"}</b> <select class="dsel" style="max-width:240px;display:inline-block;margin:0 6px"><option value="">— perso —</option>${CH.filter(c=>!used.has(c)).map(c=>`<option>${esc(c)}</option>`).join("")}</select><button class="btn p dok">Valider</button></div>`}else h+='<p class="mu">Draft terminé ✓</p>';
  if(n)h+='<button class="dela dundo">↩ Annuler la dernière étape</button>';
  return h}
-function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier";$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl)wheelDraw();if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl)?"none":"";$("#formBox").style.display=(dr||rl||tl||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
+function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier",sh=tab=="show";$("#sh").style.display=sh?"block":"none";document.body.classList.toggle("wide",sh);if(sh)shView();$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl)wheelDraw();if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl||sh)?"none":"";$("#formBox").style.display=(dr||rl||tl||sh||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl||sh)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{const kk=b.dataset.k;if(kk=="__login"){sbAuth.signIn();return}if(kk=="__logout"){sbAuth.signOut();return}if(kk=="__copyid"){sbAuth.copyId();closeM();return}if(b.dataset.k=="__home"){closeM();$("#home").style.display="block";return}tab=b.dataset.k;nav();closeM();$("#f-text").placeholder=TABS[tab].ph;$("#charBox").style.display=tab=="question"||tab=="draft"?"none":"";render()});$("#f-text").placeholder=TABS[tab].ph;}
 function render(){
  const t=$("#q").value.toLowerCase();
@@ -160,6 +160,61 @@ function authBtns(){if(!window.sbAuth)return"";return sbAuth.logged?'<div class=
 function renderAuth(){const h=$("#hauth");if(!h||!window.sbAuth)return;
  h.innerHTML=sbAuth.logged?`<p class="mu">Connecté : <b>${esc(sbAuth.name||"compte Discord")}</b> · ${esc(roleLabel)}</p>${ro?'<p class="mu">Tu es invité tant que l’admin ne t’a pas ajouté : ouvre le menu ☰, touche « 📋 Copier mon identifiant » et envoie-le-lui.</p>':""}<button class="btn" id="hlogout">🚪 Déconnexion</button>`:'<button class="btn p" id="hlogin" style="background:#5865f2;border-color:#5865f2">🔐 Se connecter avec Discord</button><p class="mu">Sans connexion, tu peux tout consulter (mode invité).</p>';
  const a=$("#hlogin"),b=$("#hlogout");if(a)a.onclick=()=>sbAuth.signIn();if(b)b.onclick=()=>sbAuth.signOut()}
+// ===== Showcase : fiches de build avec note des reliques (donnees dans le champ jsonb "tiers") =====
+const SUBS={hp:["PV",42.3752],atk:["ATQ",21.1876],def:["DÉF",21.1876],hp_p:["PV %",4.32],atk_p:["ATQ %",4.32],def_p:["DÉF %",5.4],cr:["Taux CRIT",3.24],cd:["DGT CRIT",6.48],ehr:["Taux d’app. d’eff.",4.32],res:["RÉS aux effets",4.32],be:["Effet rupture",6.48],spd:["VIT",2.6]};
+const PCT=new Set(["hp_p","atk_p","def_p","cr","cd","ehr","res","be"]);
+const MAINX={heal:"Bonus de soins",dmg:"Bonus de dégâts",err:"Régén. d’énergie"};
+const mainName=k=>k?(SUBS[k]?SUBS[k][0]:MAINX[k]||k):"—";
+const SLOTS=[["Tête",["hp"]],["Mains",["atk"]],["Corps",["hp_p","atk_p","def_p","cr","cd","heal","ehr"]],["Pieds",["hp_p","atk_p","def_p","spd"]],["Sphère",["hp_p","atk_p","def_p","dmg"]],["Corde",["hp_p","atk_p","def_p","be","err"]]];
+const PRESETS={"DPS critique":{cr:1,cd:1,atk_p:.75,spd:.75,atk:.2},"DPS rupture":{be:1,spd:1,atk_p:.5,atk:.2},"DPS PV (critique)":{hp_p:1,cr:1,cd:1,spd:.8,hp:.15},"Support VIT":{spd:1,hp_p:.5,def_p:.4,res:.4,cd:.3},"Support DGT CRIT":{cd:1,spd:1,hp_p:.5,res:.4,atk_p:.3},"Soigneur / bouclier":{hp_p:1,spd:1,res:.5,def_p:.4,hp:.15},"Tank DÉF":{def_p:1,hp_p:.8,spd:.8,res:.4,def:.15},"Debuffer (taux d’app.)":{ehr:1,spd:1,atk_p:.5,be:.3}};
+const w0=n=>{const o={};Object.keys(SUBS).forEach(k=>o[k]=(PRESETS[n]||{})[k]||0);return o};
+const GR=[[75,"SSS+","#ff4d6d"],[70,"SSS","#ff6b6b"],[65,"SS+","#ff9248"],[60,"SS","#ffa94d"],[55,"S+","#ffd43b"],[50,"S","#ffe066"],[45,"A+","#8ce99a"],[40,"A","#69db7c"],[35,"B+","#63e6be"],[30,"B","#4dabf7"],[25,"C+","#74c0fc"],[20,"C","#a5b4fc"],[15,"D+","#b197fc"],[10,"D","#adb5bd"],[5,"F+","#868e96"],[0,"F","#6c757d"]];
+const grade=n=>GR.find(g=>n>=g[0]);
+// note d'une relique = score pondéré / meilleur score possible (6 lancers sur la meilleure sous-stat, 1 sur les 3 suivantes)
+function relicNote(r,w){const s=(r.subs||[]).filter(x=>x.k&&x.k!=r.main&&SUBS[x.k]&&x.v>0).reduce((a,x)=>a+(w[x.k]||0)*Math.min(x.v/SUBS[x.k][1],6),0);
+ const ws=Object.keys(SUBS).filter(k=>k!=r.main).map(k=>w[k]||0).sort((a,b)=>b-a),ideal=ws[0]*6+ws[1]+ws[2]+ws[3];return ideal>0?Math.min(100,s/ideal*100):0}
+let shEdit=null;
+const MAINVAL={hp:705.6,atk:352.8,hp_p:43.2,atk_p:43.2,def_p:54,cr:32.4,cd:64.8,heal:34.5,ehr:43.2,spd:25.032,dmg:38.8,be:64.8,err:19.4};
+const SLOTICON=["⛑️","🧤","👕","👢","🔮","🔗"],ORDER=["hp","atk","def","hp_p","atk_p","def_p","cr","cd","ehr","res","be","spd","heal","dmg","err"],FLAT=new Set(["hp","atk","def"]);
+const statFmt=(k,v)=>FLAT.has(k)?String(Math.floor(v)):k=="spd"?(Math.abs(v-Math.round(v))<.06?String(Math.round(v)):v.toFixed(1)):v.toFixed(1)+"%";
+let shSel=null;
+function relicTotals(rel){const t={};rel.forEach(r=>{if(!r)return;if(r.main&&MAINVAL[r.main]!=null)t[r.main]=(t[r.main]||0)+MAINVAL[r.main];(r.subs||[]).forEach(x=>{if(x.k&&x.v>0)t[x.k]=(t[x.k]||0)+x.v})});return t}
+function shData(p){const D=p.tiers||{},w=D.w||w0(D.preset),rel=D.relics||[],notes=SLOTS.map((_,i)=>rel[i]?relicNote(rel[i],w):0);return{D,w,rel,notes,avg:notes.reduce((a,b)=>a+b,0)/6}}
+function shRelic(i,r,w,n){const gg=grade(n),mv=MAINVAL[r.main];
+ return `<div class="rc2"><div class="rt"><span class="ri">${SLOTICON[i]}</span><div class="rm2"><div class="mu">${SLOTS[i][0]}${r.set?" · "+esc(r.set):""} <b class="p15">+15</b></div><div class="rmain"><span>${esc(mainName(r.main))}</span><b>${mv!=null?statFmt(r.main,mv):""}</b></div></div></div><div class="rsb">${(r.subs||[]).filter(x=>x.k&&x.v>0).map(x=>{const mx=SUBS[x.k]?SUBS[x.k][1]:1,pc=Math.min(100,x.v/(mx*6)*100);return `<div class="rs3${(w[x.k]||0)==0?" z":""}"><i style="width:${pc}%"></i><span>${esc(SUBS[x.k]?SUBS[x.k][0]:x.k)}</span><b>${statFmt(x.k,x.v)}</b></div>`}).join("")}</div><div class="rnote">Note <b style="color:${gg[2]}">${n.toFixed(1)}</b> <span style="color:${gg[2]}">(${gg[1]})</span></div></div>`}
+function shView(){const q=($("#sh-q").value||"").toLowerCase(),all=posts.filter(p=>p.type=="show").sort((a,b)=>(b.ts||0)-(a.ts||0)),l=all.filter(p=>!q||((p.char||"")+" "+(p.title||"")).toLowerCase().includes(q));
+ $("#sh-new").style.display=ro?"none":"";
+ if(!all.length){$("#sh-list").innerHTML='<p class="mu">Aucun build pour l’instant. Ajoute le premier avec « ＋ Nouveau build ».</p>';return}
+ const cur=l.find(p=>p.id==shSel)||l[0];if(cur)shSel=cur.id;
+ const rows=l.map(p=>{const d=shData(p),g=grade(d.avg);return `<div class="sr${cur&&p.id==cur.id?" on":""}" data-id="${p.id}"><div class="st">${CARD[p.char]?`<img src="${esc(CARD[p.char])}" alt="">`:""}</div><div class="sn"><b>${esc(p.char||"")}</b><span class="mu">E${d.D.e||0} · ${esc(p.title||"")}</span></div><b class="sgd" style="color:${g[2]}">${g[1]}</b></div>`}).join("")||'<p class="mu">Aucun résultat.</p>';
+ let mid="",right="";
+ if(cur){const d=shData(cur),g=grade(d.avg),t=relicTotals(d.rel),can=owner||admin||(me&&cur.uid===me);
+  mid=`<div class="sm"><div class="sart">${CARD[cur.char]?`<img src="${esc(CARD[cur.char])}" alt="">`:""}</div><h2>${esc(cur.char||"")}</h2><div class="mu">★★★★★ · Niv. ${d.D.lv||80} · E${d.D.e||0}</div><div class="mu">${esc(cur.title||"")} · par ${esc(cur.name||"Anonyme")}</div><div class="sgb" style="color:${g[2]}">${g[1]}</div><div class="mu">Note globale ${d.avg.toFixed(1)} · poids « ${esc(d.D.preset||"Personnalisé")} »</div><div class="stt"><div class="mu" style="margin-bottom:4px">Cumul des reliques</div>${ORDER.filter(k=>t[k]).map(k=>`<div class="rs2"><span>${esc(mainName(k))}</span><b>${statFmt(k,t[k])}</b></div>`).join("")||'<div class="mu">Aucune donnée</div>'}</div>${can?'<div style="margin-top:8px"><button class="btn she" style="padding:3px 12px">✏️ Modifier</button> <button class="btn shd" style="padding:3px 12px">🗑 Supprimer</button></div>':""}</div>`;
+  right=`<div class="sx">${SLOTS.map((_,i)=>shRelic(i,d.rel[i]||{main:"",subs:[]},d.w,d.notes[i])).join("")}</div>`}
+ $("#sh-list").innerHTML=`<div class="sd"><div class="sl">${rows}</div>${mid}${right}</div>`;
+ $("#sh-list").querySelectorAll(".sr").forEach(r=>r.onclick=()=>{shSel=r.dataset.id;shView()});
+ if(cur){const e=$("#sh-list .she");if(e)e.onclick=()=>{shEdit=cur.id;shForm(cur);window.scrollTo(0,0)};
+  const dl=$("#sh-list .shd");if(dl)dl.onclick=async()=>{if(!dl.dataset.s){dl.dataset.s=1;dl.textContent="Confirmer ?";setTimeout(()=>{dl.dataset.s="";dl.textContent="🗑 Supprimer"},4000);return}try{await db.doc("posts/"+cur.id).delete()}catch(x){dl.textContent="Échec"}}}}
+$("#sh-q").oninput=shView;
+function shForm(p){const D=(p&&p.tiers)||{},w=D.w||w0(D.preset||"DPS critique"),rel=D.relics||[];
+ const opt=(arr,sel,lab)=>arr.map(k=>`<option value="${esc(k)}" ${k==sel?"selected":""}>${esc(lab?lab(k):k)}</option>`).join("");
+ $("#sh-form").innerHTML=`<div class="card sform"><div class="row"><select id="sh-char"><option value="">— Personnage —</option>${CH.map(c=>`<option ${p&&p.char==c?"selected":""}>${esc(c)}</option>`).join("")}</select><input id="sh-title" placeholder="Nom du build (ex. E0 S1 – rupture)" value="${esc(p?p.title:"")}"></div>
+ <div class="row"><input id="sh-lv" type="number" min="1" max="80" placeholder="Niveau" value="${D.lv||80}"><select id="sh-e">${[0,1,2,3,4,5,6].map(i=>`<option value="${i}" ${i==(D.e||0)?"selected":""}>E${i}</option>`).join("")}</select><select id="sh-preset">${opt(Object.keys(PRESETS).concat(["Personnalisé"]),D.preset||"DPS critique")}</select></div>
+ <div class="mu" style="margin:4px 0">Poids des sous-stats (0 à 1) : ce qui compte pour ce perso</div><div class="swg">${Object.keys(SUBS).map(k=>`<label class="mu">${esc(SUBS[k][0])}<input class="sw" data-k="${k}" type="number" step="0.05" min="0" max="1" value="${w[k]||0}"></label>`).join("")}</div>
+ ${SLOTS.map((s,i)=>{const r=rel[i]||{subs:[]};return `<div class="rb" data-i="${i}"><b>${s[0]}</b><div class="row" style="margin:4px 0"><select class="rm">${opt(s[1],r.main||s[1][0],mainName)}</select><input class="rset" placeholder="Set (facultatif)" value="${esc(r.set||"")}"></div><div class="rsubs">${[0,1,2,3].map(j=>{const x=(r.subs||[])[j]||{};return `<select class="rk"><option value="">— sous-stat —</option>${opt(Object.keys(SUBS),x.k||"",k=>SUBS[k][0])}</select><input class="rv" type="number" step="0.01" min="0" placeholder="valeur" value="${x.v||""}">`}).join("")}</div></div>`}).join("")}
+ <div class="row" style="margin-top:8px;align-items:center"><button class="btn p" id="sh-save" style="flex:0">Enregistrer</button><button class="btn" id="sh-cancel" style="flex:0">Annuler</button><span class="mu" id="sh-msg"></span></div></div>`;
+ $("#sh-form").style.display="block";
+ $("#sh-preset").onchange=()=>{const n=$("#sh-preset").value;if(n=="Personnalisé")return;const ww=w0(n);document.querySelectorAll("#sh-form .sw").forEach(i=>i.value=ww[i.dataset.k])};
+ document.querySelectorAll("#sh-form .sw").forEach(i=>i.oninput=()=>{$("#sh-preset").value="Personnalisé"});
+ $("#sh-cancel").onclick=()=>{$("#sh-form").style.display="none";shEdit=null};
+ $("#sh-save").onclick=shSave}
+async function shSave(){const char=$("#sh-char").value;if(!char){$("#sh-msg").textContent="Choisis un personnage.";return}if(ro||!db)return;
+ const w={};document.querySelectorAll("#sh-form .sw").forEach(i=>w[i.dataset.k]=Math.max(0,Math.min(1,parseFloat(i.value)||0)));
+ const relics=[...document.querySelectorAll("#sh-form .rb")].map(b=>{const ks=[...b.querySelectorAll(".rk")],vs=[...b.querySelectorAll(".rv")];return{main:b.querySelector(".rm").value,set:b.querySelector(".rset").value.trim(),subs:ks.map((k,j)=>({k:k.value,v:parseFloat(vs[j].value)||0})).filter(x=>x.k&&x.v>0)}});
+ const D={lv:parseInt($("#sh-lv").value)||80,e:parseInt($("#sh-e").value)||0,preset:$("#sh-preset").value,w,relics},title=$("#sh-title").value.trim();
+ try{if(shEdit&&shEdit!="new")await db.doc("posts/"+shEdit).update({char,title,tiers:D});else shSel=((await db.collection("posts").add({type:"show",char,title,text:"",img:"",answers:[],name:$("#pseudo").value.trim()||"Anonyme",uid:me,ts:Date.now(),tiers:D}))||{}).id||shSel;
+  $("#sh-form").style.display="none";shEdit=null}catch(e){$("#sh-msg").textContent="Échec de l’enregistrement."}}
+$("#sh-new").onclick=()=>{shEdit="new";shForm(null)};
 const closeM=()=>{$("#nav").classList.remove("open");$("#ov").classList.remove("open")};$("#burger").onclick=()=>{$("#nav").classList.toggle("open");$("#ov").classList.toggle("open")};$("#ov").onclick=closeM;
 nav();render();
 (async()=>{
@@ -167,6 +222,6 @@ nav();render();
   assets=await claude.use("assets");db=await claude.use("db");if(!$("#pseudo").value&&window.sbAuth&&sbAuth.name)$("#pseudo").value=sbAuth.name;renderAuth();
   if(!assets)$("#f-img").style.display="none";nav();
   if(!db){render();return}
-  db.collection("posts").onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render();if(tab=="draft")roomView();if(tab=="tier")tlView()},()=>{$("#list").innerHTML='<p class="mu">Impossible de charger les données.</p>'});
+  db.collection("posts").onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render();if(tab=="draft")roomView();if(tab=="tier")tlView();if(tab=="show")shView()},()=>{$("#list").innerHTML='<p class="mu">Impossible de charger les données.</p>'});
  }catch(e){render()}
 })();
