@@ -18,8 +18,8 @@ function draftHtml(p){const st=p.steps||[],used=new Set(st.map(s=>s.c)),n=st.len
  if(n<SEQ.length){const[w,a]=SEQ[n].split(":");h+=`<div><b>Étape ${n+1}/${SEQ.length}</b> : ${esc(nm[w])} doit <b>${a=="ban"?"bannir":"choisir"}</b> <select class="dsel" style="max-width:240px;display:inline-block;margin:0 6px"><option value="">— perso —</option>${CH.filter(c=>!used.has(c)).map(c=>`<option>${esc(c)}</option>`).join("")}</select><button class="btn p dok">Valider</button></div>`}else h+='<p class="mu">Draft terminé ✓</p>';
  if(n)h+='<button class="dela dundo">↩ Annuler la dernière étape</button>';
  return h}
-function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier",sh=tab=="show";$("#sh").style.display=sh?"block":"none";document.body.classList.toggle("wide",sh);if(sh)shView();$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl)wheelDraw();if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl||sh)?"none":"";$("#formBox").style.display=(dr||rl||tl||sh||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl||sh)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
- $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{const kk=b.dataset.k;if(kk=="__login"){sbAuth.signIn();return}if(kk=="__logout"){sbAuth.signOut();return}if(kk=="__copyid"){sbAuth.copyId();closeM();return}if(b.dataset.k=="__home"){closeM();$("#home").style.display="block";return}tab=b.dataset.k;nav();closeM();$("#f-text").placeholder=TABS[tab].ph;$("#charBox").style.display=tab=="question"||tab=="draft"?"none":"";render()});$("#f-text").placeholder=TABS[tab].ph;}
+function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier",sh=tab=="show";$("#sh").style.display=sh?"block":"none";document.body.classList.toggle("wide",sh);if(sh)shView();$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl)wheelDraw();if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl||sh)?"none":"";$("#formBox").style.display=(dr||rl||tl||sh||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl||sh)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+installBtn()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
+ $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{const kk=b.dataset.k;if(kk=="__install"){closeM();installApp();return}if(kk=="__login"){sbAuth.signIn();return}if(kk=="__logout"){sbAuth.signOut();return}if(kk=="__copyid"){sbAuth.copyId();closeM();return}if(b.dataset.k=="__home"){closeM();$("#home").style.display="block";return}tab=b.dataset.k;nav();closeM();$("#f-text").placeholder=TABS[tab].ph;$("#charBox").style.display=tab=="question"||tab=="draft"?"none":"";render()});$("#f-text").placeholder=TABS[tab].ph;}
 function render(){
  const t=$("#q").value.toLowerCase();
  const l=posts.filter(p=>p.type==tab&&(!t||(p.char+" "+p.title+" "+p.text).toLowerCase().includes(t))).sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -215,6 +215,21 @@ async function shSave(){const char=$("#sh-char").value;if(!char){$("#sh-msg").te
  try{if(shEdit&&shEdit!="new")await db.doc("posts/"+shEdit).update({char,title,tiers:D});else shSel=((await db.collection("posts").add({type:"show",char,title,text:"",img:"",answers:[],name:$("#pseudo").value.trim()||"Anonyme",uid:me,ts:Date.now(),tiers:D}))||{}).id||shSel;
   $("#sh-form").style.display="none";shEdit=null}catch(e){$("#sh-msg").textContent="Échec de l’enregistrement."}}
 $("#sh-new").onclick=()=>{shEdit="new";shForm(null)};
+// ===== Installation de l'application (PWA) =====
+let deferredInstall=null;
+const isStandalone=()=>(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function installBtn(){return isStandalone()?"":'<button data-k="__install" style="border-color:var(--gold)">📲 Installer l’application</button>'}
+function renderInstall(){const h=$("#hinstall");if(!h)return;
+ h.innerHTML=isStandalone()?"":'<button class="btn" id="hinst" style="border-color:var(--gold)">📲 Installer l’application</button><p class="mu" id="hinst-help" style="display:none"></p>';
+ const b=$("#hinst");if(b)b.onclick=()=>installApp(true)}
+function installApp(fromHome){
+ if(deferredInstall){const e=deferredInstall;deferredInstall=null;e.prompt();e.userChoice.finally(()=>{renderInstall();nav()});return}
+ const msg=isIOS()?"Sur iPhone / iPad : ouvre le site dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l’écran d’accueil ».":"Ouvre le menu ⋮ de ton navigateur (Chrome), puis touche « Installer l’application » ou « Ajouter à l’écran d’accueil ».";
+ const p=$("#hinst-help");if(fromHome&&p){p.textContent=msg;p.style.display="block"}else alert(msg)}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});
+addEventListener("appinstalled",()=>{deferredInstall=null;renderInstall();nav()});
+renderInstall();
 const closeM=()=>{$("#nav").classList.remove("open");$("#ov").classList.remove("open")};$("#burger").onclick=()=>{$("#nav").classList.toggle("open");$("#ov").classList.toggle("open")};$("#ov").onclick=closeM;
 nav();render();
 (async()=>{
