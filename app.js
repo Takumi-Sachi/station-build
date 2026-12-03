@@ -1,10 +1,15 @@
-const TABS={build:{n:"Builds",ph:"Reliques, ornement, cône de lumière, stats à viser, équipe conseillée…"},fiche:{n:"Fiches persos",ph:"Rôle, points forts, conseils, kit à connaître…"},question:{n:"Questions",ph:"Pose ta question (build, équipe, farm…)"},draft:{n:"Draft",ph:"Règles, notes, format… (optionnel)"},video:{n:"Vidéos",ph:"Décris ta run : équipe, cycles, score, astuces…"},show:{n:"Showcase",ph:""},tier:{n:"Tier List",ph:""},roulette:{n:"Roulette",ph:""},lore:{n:"Lore",ph:"Partage du lore, une théorie, un résumé d’histoire… (pense à prévenir en cas de spoil !)"}};
-let tab="build",posts=[],db=null,assets=null,user=null,me="",owner=false,admin=false,ro=false,roleLabel="";
+const TABS_HSR={build:{n:"Builds",ph:"Reliques, ornement, cône de lumière, stats à viser, équipe conseillée…"},fiche:{n:"Fiches persos",ph:"Rôle, points forts, conseils, kit à connaître…"},question:{n:"Questions",ph:"Pose ta question (build, équipe, farm…)"},draft:{n:"Draft",ph:"Règles, notes, format… (optionnel)"},video:{n:"Vidéos",ph:"Décris ta run : équipe, cycles, score, astuces…"},show:{n:"Showcase",ph:""},tier:{n:"Tier List",ph:""},roulette:{n:"Roulette",ph:""},lore:{n:"Lore",ph:"Partage du lore, une théorie, un résumé d’histoire… (pense à prévenir en cas de spoil !)"}};
+const TABS_ARK={build:{n:"Builds",ph:"Équipe, opérateurs, potentiels, modules, compétences, stratégie…"},question:{n:"Questions",ph:"Pose ta question (équipe, farm, stratégie…)"},video:{n:"Vidéos",ph:"Décris ta run : équipe, stage, astuces…"},lore:{n:"Lore",ph:"Partage du lore, une théorie, un résumé d’histoire… (pense à prévenir en cas de spoil !)"}};const TABS_BY={hsr:TABS_HSR,ark:TABS_ARK};
+let TABS=TABS_HSR,game="hsr",tab="build",posts=[],db=null,assets=null,user=null,me="",owner=false,admin=false,ro=false,roleLabel="";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-$("#f-char").innerHTML='<option value="">＋ Ajouter un personnage</option>'+CH.map(c=>`<option>${esc(c)}</option>`).join("")+'<option value="__autre">Autre (pas dans la liste)…</option>';
+const ARK_IMG={};let ARK_CH=[],arkState=0;
+const av=c=>ARK_IMG[c]?`<img class="av" src="${esc(ARK_IMG[c])}" alt="" loading="lazy">`:"";
+const charList=()=>game=="ark"?ARK_CH:CH;
+function fillChars(){$("#f-char").innerHTML=`<option value="">＋ Ajouter ${game=="ark"?"un opérateur":"un personnage"}</option>`+charList().map(c=>`<option>${esc(c)}</option>`).join("")+'<option value="__autre">Autre (pas dans la liste)…</option>'}
+fillChars();
 const chosen=[];
-function chips(){$("#chips").innerHTML=chosen.map((c,i)=>`<span class="tag" data-i="${i}" style="cursor:pointer;margin-bottom:6px">${esc(c)} ✕</span>`).join("");$("#chips").querySelectorAll(".tag").forEach(t=>t.onclick=()=>{chosen.splice(+t.dataset.i,1);chips()})}
+function chips(){$("#chips").innerHTML=chosen.map((c,i)=>`<span class="tag" data-i="${i}" style="cursor:pointer;margin-bottom:6px">${av(c)}${esc(c)} ✕</span>`).join("");$("#chips").querySelectorAll(".tag").forEach(t=>t.onclick=()=>{chosen.splice(+t.dataset.i,1);chips()})}
 $("#f-char").onchange=e=>{const v=e.target.value;$("#f-char2").style.display=$("#addc").style.display=v=="__autre"?"":"none";if(v&&v!="__autre"){if(!chosen.includes(v))chosen.push(v);e.target.value="";chips()}};
 $("#addc").onclick=()=>{const v=$("#f-char2").value.trim();if(v&&!chosen.includes(v)){chosen.push(v);chips()}$("#f-char2").value=""};
 try{$("#pseudo").value=localStorage.getItem("pseudo")||""}catch(e){}
@@ -22,13 +27,13 @@ function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=
  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{const kk=b.dataset.k;if(kk=="__install"){closeM();installApp();return}if(kk=="__login"){sbAuth.signIn();return}if(kk=="__logout"){sbAuth.signOut();return}if(kk=="__copyid"){sbAuth.copyId();closeM();return}if(b.dataset.k=="__home"){closeM();$("#home").style.display="block";return}tab=b.dataset.k;nav();closeM();$("#f-text").placeholder=TABS[tab].ph;$("#charBox").style.display=tab=="question"||tab=="draft"?"none":"";render()});$("#f-text").placeholder=TABS[tab].ph;}
 function render(){
  const t=$("#q").value.toLowerCase();
- const l=posts.filter(p=>p.type==tab&&(!t||(p.char+" "+p.title+" "+p.text).toLowerCase().includes(t))).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const l=posts.filter(p=>p.type==tab&&(p.game||"hsr")==game&&(!t||(p.char+" "+p.title+" "+p.text).toLowerCase().includes(t))).sort((a,b)=>(b.ts||0)-(a.ts||0));
  if(!db){$("#list").innerHTML='<p class="mu">Impossible de joindre la base : vérifie la clé publique dans config.js.</p>';return}
  $("#list").innerHTML=l.length?l.map(p=>{
   const can=owner||admin||(me&&p.uid===me);
   const ans=(p.answers||[]).map((a,i)=>`<div class="ans"><b>${esc(a.name||"Anonyme")}</b> <span class="mu">· ${new Date(a.ts).toLocaleDateString("fr-FR")}</span><div class="txt">${esc(a.text)}</div>${(owner||admin||(me&&a.uid===me))?`<button class="dela" data-i="${i}">Supprimer</button>`:""}</div>`).join("");
   return `<div class="card" data-id="${p.id}">${can?'<button class="del" title="Supprimer">🗑 Supprimer</button>':""}
-  ${(p.char?p.char.split("|"):[]).map(c=>`<span class="tag">${esc(c)}</span>`).join("")}${p.mode?`<span class="tag" style="background:var(--gold)">${esc((MODES[p.mode]||{}).s||p.mode)}</span>`:""}<span class="mu">par ${esc(p.name||"Anonyme")} · ${new Date(p.ts||0).toLocaleDateString("fr-FR")}</span>
+  ${(p.char?p.char.split("|"):[]).map(c=>`<span class="tag">${av(c)}${esc(c)}</span>`).join("")}${p.mode?`<span class="tag" style="background:var(--gold)">${esc((MODES[p.mode]||{}).s||p.mode)}</span>`:""}<span class="mu">par ${esc(p.name||"Anonyme")} · ${new Date(p.ts||0).toLocaleDateString("fr-FR")}</span>
   <h3>${esc(p.title)}</h3><div class="txt">${esc(p.text)}</div>${p.img?`<img src="${esc(p.img)}" alt="">`:""}${p.vid?`<video src="${esc(p.vid)}" controls preload="metadata" style="max-width:100%;border-radius:10px;margin:8px 0"></video>`:""}${/^https:\/\//i.test(p.link||"")?`<p><a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">▶ Voir la vidéo</a></p>`:""}
   ${p.type=="draft"?draftCard(p):""}${p.type=="question"?`${ans}<div class="row"><input class="ra" placeholder="Répondre…"><button class="btn rb" style="flex:0">Envoyer</button></div>`:""}</div>`}).join(""):'<p class="mu">Rien ici pour l’instant. Sois le premier ! ✦</p>';
  document.querySelectorAll(".card[data-id]").forEach(c=>{const id=c.dataset.id,p=posts.find(x=>x.id==id);
@@ -52,7 +57,7 @@ $("#send").onclick=async()=>{
  $("#msg").textContent="Envoi…";
  try{let img="",vid="";const f=$("#f-img").files[0];const link=$("#f-link").value.trim();if(link&&!/^https:\/\//i.test(link))throw new Error("badlink");if(f&&f.size>20e6)throw new Error("big");
   if(f){if(!assets)throw new Error("noimg");const r=await assets.upload(f);if(f.type.startsWith("video/"))vid=r.url;else img=r.url}
-  await db.collection("posts").add({type:tab,char,title,text,img,vid,link:tab=="video"?link:"",mode:tab=="video"?$("#f-mode").value:tab=="draft"?$("#f-dmode").value:"",players:tab=="draft"?[$("#f-p1").value.trim(),$("#f-p2").value.trim()].concat($("#f-dmode").value=="trio"?[$("#f-p3").value.trim()]:[]):[],steps:[],name:$("#pseudo").value||"Anonyme",uid:me,ts:Date.now(),answers:[]});
+  await db.collection("posts").add({type:tab,game,char,title,text,img,vid,link:tab=="video"?link:"",mode:tab=="video"?$("#f-mode").value:tab=="draft"?$("#f-dmode").value:"",players:tab=="draft"?[$("#f-p1").value.trim(),$("#f-p2").value.trim()].concat($("#f-dmode").value=="trio"?[$("#f-p3").value.trim()]:[]):[],steps:[],name:$("#pseudo").value||"Anonyme",uid:me,ts:Date.now(),answers:[]});
   ["#f-char","#f-char2","#f-title","#f-text","#f-img","#f-link","#f-mode","#f-p1","#f-p2","#f-p3"].forEach(s=>$(s).value="");$("#f-char2").style.display="none";$("#addc").style.display="none";chosen.length=0;chips();$("#msg").textContent="Publié ✓";$("#formBox").open=false;
  }catch(e){$("#msg").textContent=e.message=="noimg"?"Upload non autorisé pour toi.":e.message=="badlink"?"Le lien doit commencer par https://":e.message=="big"?"Fichier trop lourd (20 Mo max), colle plutôt un lien.":"Échec de l’envoi."}
 };
@@ -109,9 +114,24 @@ $("#rreset").onclick=()=>{if(wheel.spinning)return;wheel.drawn=[];wHist();wheelD
 $("#nodup").onchange=()=>{if(!wheel.spinning)wheelDraw()};
 $("#pclose").onclick=()=>{$("#pop").style.display="none"};
 $("#pop").onclick=e=>{if(e.target.id=="pop")$("#pop").style.display="none"};
-const GAMES=[{id:"hsr",n:"Honkai: Star Rail",img:GAME_IMG.hsr,on:true}];
+const GAMES=[{id:"hsr",n:"Honkai: Star Rail",img:GAME_IMG.hsr,on:true},{id:"ark",n:"Arknights",img:"tile-arknights.jpg",on:true}];
 $("#games").innerHTML=GAMES.map(g=>`<div class="gt ${g.on?"":"off"}" data-id="${g.id}">${g.img?`<img src="${esc(g.img)}" alt="">`:""}<span class="gn">${esc(g.n)}</span>${g.on?"":'<span class="soon">Bientôt</span>'}</div>`).join("");
-$("#games").querySelectorAll(".gt:not(.off)").forEach(t=>t.onclick=()=>{$("#home").style.display="none";window.scrollTo(0,0)});
+$("#games").querySelectorAll(".gt:not(.off)").forEach(t=>t.onclick=()=>{setGame(t.dataset.id);$("#home").style.display="none";window.scrollTo(0,0)});
+const VMODES={hsr:'<option value="">— Mode de jeu —</option><option>Memory of Chaos</option><option>Pure Fiction</option><option>Apocalyptic Shadow</option><option>Anomaly Arbitration</option><option>Autre</option>',ark:'<option value="">— Mode de jeu —</option><option>Intégrés Stratégies</option><option>Contrat d’urgence</option><option>Annihilation</option><option>Opération de sécurité</option><option>Autre</option>'};
+const GSUB={hsr:"Honkai: Star Rail · les builds de la bande, sans les trucs nuls d’internet comme azerty",ark:"Arknights · les builds et les équipes de la bande"};
+const GNAME={hsr:"Honkai Star Rail",ark:"Arknights"};
+function setGame(g){if(!TABS_BY[g])g="hsr";game=g;TABS=TABS_BY[g];tab="build";chosen.length=0;chips();fillChars();$("#charBox").style.display="";$("#f-mode").innerHTML=VMODES[g];document.body.dataset.game=g;document.title="Station Builds · "+GNAME[g];const p=document.querySelector("header p");if(p)p.textContent=GSUB[g];$("#msg").textContent="";if(g=="ark")loadArk();nav();render()}
+async function loadArk(){if(ARK_CH.length||arkState==1)return;arkState=1;
+ const U="https://raw.githubusercontent.com/Aceship/AN-EN-Tags/master/json/gamedata/en_US/gamedata/excel/character_table.json",IM="https://raw.githubusercontent.com/Aceship/Arknight-Images/main/avatars/";
+ try{let c=null;try{c=JSON.parse(localStorage.getItem("ark_chars")||"null")}catch(e){}
+  let j=c&&Date.now()-c.t<6048e5?c.d:null;
+  if(!j){const r=await fetch(U);if(!r.ok)throw 0;const d=await r.json();
+   j=Object.entries(d).filter(([k,v])=>/^char_/.test(k)&&!v.isNotObtainable).map(([k,v])=>({id:k,n:v.name,r:typeof v.rarity=="number"?v.rarity+1:(parseInt(String(v.rarity).replace(/\D/g,""))||0)}));
+   try{localStorage.setItem("ark_chars",JSON.stringify({t:Date.now(),d:j}))}catch(e){}}
+  j.sort((a,b)=>b.r-a.r||a.n.localeCompare(b.n));
+  ARK_CH=[];j.forEach(o=>{if(o.n&&!ARK_IMG[o.n]){ARK_CH.push(o.n);ARK_IMG[o.n]=IM+o.id+".png"}});
+  arkState=2;fillChars();render()}
+ catch(e){arkState=0;$("#msg").textContent="Liste des opérateurs indisponible : utilise « Autre » pour saisir un nom."}}
 const TIERS=[["S","#ff7f7f"],["A","#ffbf7f"],["B","#ffdf7f"],["C","#bfff7f"],["D","#7fbfff"]];
 let tlId=null,tlSel=null;
 const tlLists=()=>posts.filter(p=>p.type=="tier").sort((a,b)=>(a.ts||0)-(b.ts||0));
