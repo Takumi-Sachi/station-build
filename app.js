@@ -18,7 +18,7 @@ function draftHtml(p){const st=p.steps||[],used=new Set(st.map(s=>s.c)),n=st.len
  if(n<SEQ.length){const[w,a]=SEQ[n].split(":");h+=`<div><b>Étape ${n+1}/${SEQ.length}</b> : ${esc(nm[w])} doit <b>${a=="ban"?"bannir":"choisir"}</b> <select class="dsel" style="max-width:240px;display:inline-block;margin:0 6px"><option value="">— perso —</option>${CH.filter(c=>!used.has(c)).map(c=>`<option>${esc(c)}</option>`).join("")}</select><button class="btn p dok">Valider</button></div>`}else h+='<p class="mu">Draft terminé ✓</p>';
  if(n)h+='<button class="dela dundo">↩ Annuler la dernière étape</button>';
  return h}
-function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier",sh=tab=="show";$("#sh").style.display=sh?"block":"none";document.body.classList.toggle("wide",sh);if(sh)shView();$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl)wheelDraw();if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl||sh)?"none":"";$("#formBox").style.display=(dr||rl||tl||sh||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl||sh)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+installBtn()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
+function nav(){$("#cur").textContent=TABS[tab].n;$("#vidBox").style.display=tab=="video"?"":"none";$("#draftBox").style.display="none";const dr=tab=="draft",rl=tab=="roulette",tl=tab=="tier",sh=tab=="show";$("#sh").style.display=sh?"block":"none";document.body.classList.toggle("wide",sh);if(sh)shView();$("#roul").style.display=rl?"block":"none";$("#tl").style.display=tl?"block":"none";if(rl){wheelDraw();rcList();rcCfgView()}if(tl)tlView();$("#room").style.display=dr?"block":"none";$("#list").style.display=(dr||rl||tl||sh)?"none":"";$("#formBox").style.display=(dr||rl||tl||sh||ro)?"none":"";$("#q").parentElement.style.display=(dr||rl||tl||sh)?"none":"";document.querySelector("header").style.display=dr?"none":"";$("#cur").style.display=dr?"none":"";document.body.style.overflow=dr?"hidden":"";if(dr)roomView();$("#nav").innerHTML='<div class="mu" style="margin-bottom:4px">'+roleLabel+'</div><button data-k="__home" style="border-color:var(--gold)">⌂ Changer de jeu</button>'+authBtns()+installBtn()+Object.entries(TABS).map(([k,v])=>`<button data-k="${k}" class="${k==tab?"on":""}">${v.n}</button>`).join("");
  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{const kk=b.dataset.k;if(kk=="__install"){closeM();installApp();return}if(kk=="__login"){sbAuth.signIn();return}if(kk=="__logout"){sbAuth.signOut();return}if(kk=="__copyid"){sbAuth.copyId();closeM();return}if(b.dataset.k=="__home"){closeM();$("#home").style.display="block";return}tab=b.dataset.k;nav();closeM();$("#f-text").placeholder=TABS[tab].ph;$("#charBox").style.display=tab=="question"||tab=="draft"?"none":"";render()});$("#f-text").placeholder=TABS[tab].ph;}
 function render(){
  const t=$("#q").value.toLowerCase();
@@ -87,8 +87,8 @@ $("#rdice").onclick=async()=>{const p=rp();if(!p)return;if((p.steps||[]).length)
 $("#rmode").onchange=()=>{const p=rp();if((p.steps||[]).length){roomView();$("#rinfo").textContent="Fais « Nouveau draft » pour changer de format";return}upd({mode:$("#rmode").value}).catch(()=>{})};
 $("#rnew").onclick=()=>{const b=$("#rnew");if(!b.dataset.s){b.dataset.s=1;b.textContent="Confirmer ?";setTimeout(()=>{b.dataset.s="";b.textContent="↺ Nouveau draft"},4000);return}b.dataset.s="";b.textContent="↺ Nouveau draft";upd({steps:[]}).catch(()=>{})};
 $("#f-dmode").onchange=()=>{$("#f-p3").style.display=$("#f-dmode").value=="trio"?"":"none"};
-const wheel={rot:0,spinning:false,drawn:[]};
-function wPool(){return CH.filter(c=>!($("#nodup").checked&&wheel.drawn.includes(c)))}
+const wheel={rot:0,spinning:false,drawn:[],sel:new Set(CH),cfg:null};
+function wPool(){return CH.filter(c=>wheel.sel.has(c)&&!($("#nodup").checked&&wheel.drawn.includes(c)))}
 function wIdx(n){const a=2*Math.PI/n;let t=(-Math.PI/2-wheel.rot)%(2*Math.PI);if(t<0)t+=2*Math.PI;return Math.min(n-1,Math.floor(t/a))}
 function wheelDraw(){const x=$("#wheel").getContext("2d"),P=wPool(),n=P.length,R=260;x.clearRect(0,0,520,520);
  if(!n){x.fillStyle="#9a93bd";x.font="22px sans-serif";x.textAlign="center";x.fillText("Plus de perso dans la roue",R,R);return}
@@ -230,6 +230,33 @@ function installApp(fromHome){
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});
 addEventListener("appinstalled",()=>{deferredInstall=null;renderInstall();nav()});
 renderInstall();
+// ===== Roulette : choix des persos (cases à cocher) et configurations enregistrées =====
+let rcQ="";
+const rcCfgs=()=>posts.filter(p=>p.type=="roulette").sort((a,b)=>(a.ts||0)-(b.ts||0));
+const rcCur=()=>rcCfgs().find(p=>p.id==wheel.cfg)||null;
+const rcSaved=c=>new Set(((c&&c.tiers&&c.tiers.chars)||[]).filter(n=>CH.includes(n)));
+const rcDirty=()=>{const c=rcCur();if(!c)return false;const s=rcSaved(c);return s.size!=wheel.sel.size||[...wheel.sel].some(n=>!s.has(n))};
+function rcCfgView(){const l=rcCfgs(),cur=rcCur(),can=!ro&&cur&&(owner||admin||(me&&cur.uid===me)),dirty=rcDirty();
+ $("#rc-sel").innerHTML='<option value="">Tous les persos (aucune configuration)</option>'+l.map(p=>`<option value="${esc(p.id)}" ${cur&&p.id==cur.id?"selected":""}>${esc(p.title||"Sans nom")}</option>`).join("");
+ $("#rc-save").style.display=can?"":"none";$("#rc-save").disabled=!dirty;$("#rc-save").textContent=dirty?"💾 Enregistrer les modifications":"💾 Enregistré ✓";
+ $("#rc-del").style.display=can?"":"none";$("#rc-new").style.display=ro?"none":"";
+ $("#rc-count").textContent="("+wheel.sel.size+"/"+CH.length+")";
+ $("#rc-msg").textContent=ro?"Invité : tu peux cocher et décocher, mais pas enregistrer.":(cur&&!can)?"Configuration créée par "+(cur.name||"un autre membre")+" : tu peux la charger, pas la modifier.":dirty?"● Modifications non enregistrées":""}
+function rcList(){const q=rcQ.toLowerCase();
+ $("#rc-list").innerHTML=CH.filter(c=>c.toLowerCase().includes(q)).map(c=>`<label class="rch${wheel.sel.has(c)?" on":""}"><input type="checkbox" data-c="${esc(c)}" ${wheel.sel.has(c)?"checked":""}><span class="rci">${CARD[c]?`<img src="${esc(CARD[c])}" alt="">`:""}</span><span class="rcn">${esc(c)}</span></label>`).join("")||'<p class="mu">Aucun résultat.</p>';
+ $("#rc-list").querySelectorAll("input").forEach(i=>i.onchange=()=>{if(wheel.spinning){i.checked=!i.checked;return}const c=i.dataset.c;if(i.checked)wheel.sel.add(c);else wheel.sel.delete(c);i.parentElement.classList.toggle("on",i.checked);wheelDraw();rcCfgView()})}
+function rcAll(on){if(wheel.spinning)return;const q=rcQ.toLowerCase();CH.filter(c=>c.toLowerCase().includes(q)).forEach(c=>on?wheel.sel.add(c):wheel.sel.delete(c));rcList();wheelDraw();rcCfgView()}
+$("#rc-q").oninput=()=>{rcQ=$("#rc-q").value;rcList()};
+$("#rc-all").onclick=()=>rcAll(true);$("#rc-none").onclick=()=>rcAll(false);
+$("#rc-sel").onchange=()=>{if(wheel.spinning){rcCfgView();return}wheel.cfg=$("#rc-sel").value||null;const c=rcCur();wheel.sel=c?rcSaved(c):new Set(CH);rcList();wheelDraw();rcCfgView()};
+$("#rc-save").onclick=async()=>{const c=rcCur();if(!c||ro)return;const old=c.tiers,t={...(c.tiers||{}),chars:CH.filter(n=>wheel.sel.has(n))};c.tiers=t;rcCfgView();
+ try{await db.doc("posts/"+c.id).update({tiers:t})}catch(e){c.tiers=old;rcCfgView();$("#rc-msg").textContent="Échec de l’enregistrement."}};
+$("#rc-new").onclick=()=>{const b=$("#rc-nbox");b.style.display=b.style.display=="none"?"":"none"};
+$("#rc-create").onclick=async()=>{const t=$("#rc-name").value.trim();if(!t||ro||!db)return;
+ try{const r=await db.collection("posts").add({type:"roulette",title:t,char:"",text:"",img:"",answers:[],name:$("#pseudo").value.trim()||"Anonyme",uid:me,ts:Date.now(),tiers:{chars:CH.filter(n=>wheel.sel.has(n))}});wheel.cfg=(r&&r.id)||null;$("#rc-name").value="";$("#rc-nbox").style.display="none";rcCfgView()}catch(e){$("#rc-msg").textContent="Échec de la création."}};
+$("#rc-del").onclick=async()=>{const c=rcCur(),b=$("#rc-del");if(!c)return;
+ if(!b.dataset.s){b.dataset.s=1;b.textContent="Confirmer ?";setTimeout(()=>{b.dataset.s="";b.textContent="🗑 Supprimer"},4000);return}
+ b.dataset.s="";b.textContent="🗑 Supprimer";try{await db.doc("posts/"+c.id).delete();wheel.cfg=null}catch(e){$("#rc-msg").textContent="Suppression impossible."}rcCfgView()};
 const closeM=()=>{$("#nav").classList.remove("open");$("#ov").classList.remove("open")};$("#burger").onclick=()=>{$("#nav").classList.toggle("open");$("#ov").classList.toggle("open")};$("#ov").onclick=closeM;
 nav();render();
 (async()=>{
@@ -237,6 +264,6 @@ nav();render();
   assets=await claude.use("assets");db=await claude.use("db");if(!$("#pseudo").value&&window.sbAuth&&sbAuth.name)$("#pseudo").value=sbAuth.name;renderAuth();
   if(!assets)$("#f-img").style.display="none";nav();
   if(!db){render();return}
-  db.collection("posts").onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render();if(tab=="draft")roomView();if(tab=="tier")tlView();if(tab=="show")shView()},()=>{$("#list").innerHTML='<p class="mu">Impossible de charger les données.</p>'});
+  db.collection("posts").onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render();if(tab=="draft")roomView();if(tab=="tier")tlView();if(tab=="show")shView();if(tab=="roulette")rcCfgView()},()=>{$("#list").innerHTML='<p class="mu">Impossible de charger les données.</p>'});
  }catch(e){render()}
 })();
