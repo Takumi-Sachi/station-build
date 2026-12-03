@@ -122,14 +122,17 @@ const GSUB={hsr:"Honkai: Star Rail · les builds de la bande, sans les trucs nul
 const GNAME={hsr:"Honkai Star Rail",ark:"Arknights"};
 function setGame(g){if(!TABS_BY[g])g="hsr";game=g;TABS=TABS_BY[g];tab="build";chosen.length=0;chips();fillChars();$("#charBox").style.display="";$("#f-mode").innerHTML=VMODES[g];document.body.dataset.game=g;document.title="Station Builds · "+GNAME[g];const p=document.querySelector("header p");if(p)p.textContent=GSUB[g];$("#msg").textContent="";if(g=="ark")loadArk();nav();render()}
 async function loadArk(){if(ARK_CH.length||arkState==1)return;arkState=1;
- const U="https://raw.githubusercontent.com/Aceship/AN-EN-Tags/master/json/gamedata/en_US/gamedata/excel/character_table.json",IM="https://raw.githubusercontent.com/Aceship/Arknight-Images/main/avatars/";
- try{let c=null;try{c=JSON.parse(localStorage.getItem("ark_chars")||"null")}catch(e){}
+ const B="https://raw.githubusercontent.com/Aceship/AN-EN-Tags/master/json/gamedata/",IM="https://raw.githubusercontent.com/Aceship/Arknight-Images/main/avatars/",CLS={PIONEER:"Vanguard",WARRIOR:"Guard",TANK:"Defender",SNIPER:"Sniper",CASTER:"Caster",MEDIC:"Medic",SUPPORT:"Supporter",SPECIAL:"Specialist"};
+ try{let c=null;try{c=JSON.parse(localStorage.getItem("ark_chars2")||"null")}catch(e){}
   let j=c&&Date.now()-c.t<6048e5?c.d:null;
-  if(!j){const r=await fetch(U);if(!r.ok)throw 0;const d=await r.json();
-   j=Object.entries(d).filter(([k,v])=>/^char_/.test(k)&&!v.isNotObtainable).map(([k,v])=>({id:k,n:v.name,r:typeof v.rarity=="number"?v.rarity+1:(parseInt(String(v.rarity).replace(/\D/g,""))||0)}));
-   try{localStorage.setItem("ark_chars",JSON.stringify({t:Date.now(),d:j}))}catch(e){}}
-  j.sort((a,b)=>b.r-a.r||a.n.localeCompare(b.n));
-  ARK_CH=[];j.forEach(o=>{if(o.n&&!ARK_IMG[o.n]){ARK_CH.push(o.n);ARK_IMG[o.n]=IM+o.id+".png"}});
+  if(!j){let d=null;for(const u of [B+"zh_CN/gamedata/excel/character_table.json",B+"en_US/gamedata/excel/character_table.json"]){try{const r=await fetch(u);if(r.ok){d=await r.json();break}}catch(e){}}
+   if(!d)throw 0;
+   j=Object.entries(d).filter(([k,v])=>/^char_/.test(k)&&!v.isNotObtainable).map(([k,v])=>({id:k,n:(v.appellation||v.name||"").trim(),p:CLS[v.profession]||""})).filter(o=>o.n);
+   try{localStorage.setItem("ark_chars2",JSON.stringify({t:Date.now(),d:j}))}catch(e){}}
+  const cnt={},used=new Set();j.forEach(o=>cnt[o.n]=(cnt[o.n]||0)+1);
+  const out=j.slice().sort((x,y)=>x.id.localeCompare(y.id)).map(o=>{let l=o.n;if(cnt[o.n]>1&&used.has(l))l=o.n+(o.p?" ("+o.p+")":"");if(used.has(l))l=o.n+" ("+o.id.replace(/^char_/,"")+")";used.add(l);return{l,id:o.id}});
+  out.sort((x,y)=>x.l.localeCompare(y.l,"en",{sensitivity:"base"}));
+  ARK_CH=[];out.forEach(o=>{ARK_CH.push(o.l);ARK_IMG[o.l]=IM+o.id+".png"});
   arkState=2;fillChars();render()}
  catch(e){arkState=0;$("#msg").textContent="Liste des opérateurs indisponible : utilise « Autre » pour saisir un nom."}}
 const TIERS=[["S","#ff7f7f"],["A","#ffbf7f"],["B","#ffdf7f"],["C","#bfff7f"],["D","#7fbfff"]];
